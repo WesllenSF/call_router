@@ -143,4 +143,6 @@ que desinstala o app no fim e apaga a conta SIP e os ajustes do celular.
   instalador abre sozinho uma vez. Regras de arquivos em `UpdateFiles` (`update/AppVersion.kt`).
 - **Teste de regressão:** `test/.../regression/Bug009AtualizacaoPerdidaTest.kt` (JVM) + teste
   manual no aparelho (liberar a permissão pela primeira vez e conferir que o instalador abre).
-- **Status:** corrigido em 07/12/2026.
+  Conferido no Moto G10 na atualização 0.2.0 → 0.2.1: processo morto e reiniciado, instalador
+  abriu sozinho.
+- **Status:** corrigido em 07/12/2026 (versão 0.2.1).
