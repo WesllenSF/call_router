@@ -1,4 +1,4 @@
-# Publica uma versão nova no GitHub (Releases). O app encontra a versão em
+﻿# Publica uma versão nova no GitHub (Releases). O app encontra a versão em
 # Ajustes -> Atualizações -> "Buscar atualizações".
 #
 #   .\scripts\publicar.ps1 -Versao 0.2.1 -Notas "O que mudou nesta versão"
@@ -50,12 +50,18 @@ New-Item -ItemType Directory -Force $tmp | Out-Null
 $asset = Join-Path $tmp "RoteadorChamadas.apk"
 Copy-Item $apk $asset -Force
 
-# 4) git
+# 4) git — mensagens via arquivo: o PowerShell 5.1 quebra argumentos com aspas e acentos
+if (-not $Notas) { $Notas = "Versão $Versao" }
+$utf8 = New-Object Text.UTF8Encoding($false)
+$msgCommit = Join-Path $tmp "commit.txt"
+$msgNotas = Join-Path $tmp "notas.txt"
+[IO.File]::WriteAllText($msgCommit, "Versão $Versao`n`n$Notas`n", $utf8)
+[IO.File]::WriteAllText($msgNotas, $Notas, $utf8)
 if (git diff --name-only -- $gradle) {
     git add $gradle
-    git commit -m "Versão $Versao" -m $(if ($Notas) { $Notas } else { "Publicação da versão $Versao." })
+    git commit -q -F $msgCommit
 }
-git tag -a "v$Versao" -m "Versão $Versao"
+git tag -a "v$Versao" -F $msgCommit
 # O git escreve o progresso no stderr; com "Stop" o PowerShell 5.1 trataria isso como erro.
 $ErrorActionPreference = "Continue"
 git push origin HEAD --tags 2>&1 | Out-Host
@@ -64,8 +70,7 @@ $ErrorActionPreference = "Stop"
 if ($codigoPush -ne 0) { Parar "Falha no push (a Release não foi criada)." }
 
 # 5) Release com o APK
-if (-not $Notas) { $Notas = "Versão $Versao" }
-& $gh release create "v$Versao" $asset --repo WesllenSF/call_router --title "Versão $Versao" --notes $Notas
+& $gh release create "v$Versao" $asset --repo WesllenSF/call_router --title "Versão $Versao" --notes-file $msgNotas
 if ($LASTEXITCODE -ne 0) { Parar "Falha ao criar a Release no GitHub." }
 Remove-Item $tmp -Recurse -Force
 Write-Host "Versão $Versao publicada. APK local: RoteadorChamadas-$Versao.apk" -ForegroundColor Green

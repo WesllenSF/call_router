@@ -1,4 +1,4 @@
-# Roda todos os testes do app.
+﻿# Roda todos os testes do app.
 #   .\scripts\testes.ps1             -> testes unitários + regressão (JVM, não precisa de celular)
 #   .\scripts\testes.ps1 -Aparelho   -> também os testes de interface no celular conectado (adb)
 #
