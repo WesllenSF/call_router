@@ -31,6 +31,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.runtime.rememberCoroutineScope
+import com.fortlink.callrouter.update.UpdateState
+import kotlinx.coroutines.launch
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -289,6 +294,9 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
             }
         }
 
+        // ------------------------------------------------------------ atualizações
+        UpdateSection()
+
         Text(
             "Roteador de Chamadas ${BuildConfig.VERSION_NAME}",
             style = MaterialTheme.typography.bodySmall,
@@ -354,5 +362,77 @@ fun SwitchRow(title: String, subtitle: String?, checked: Boolean, onChange: (Boo
         }
         Spacer(Modifier.width(12.dp)) // BUG-004: folga entre o texto e a chave
         Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+/** Buscar atualizações no GitHub: baixa a versão nova e já abre o instalador. */
+@Composable
+private fun UpdateSection() {
+    val context = LocalContext.current
+    val updater = App.instance.updater
+    val state by updater.state.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    // Evita abrir o instalador duas vezes para o mesmo download.
+    var openedFor by remember { mutableStateOf<String?>(null) }
+
+    fun install(ready: UpdateState.ReadyToInstall) {
+        openedFor = ready.file.path
+        context.startActivity(updater.installIntent(ready.file))
+    }
+
+    val unknownSources = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        val ready = updater.state.value as? UpdateState.ReadyToInstall
+        if (ready != null && updater.canInstall()) install(ready)
+    }
+
+    LaunchedEffect(state) {
+        val ready = state as? UpdateState.ReadyToInstall ?: return@LaunchedEffect
+        if (openedFor == ready.file.path) return@LaunchedEffect
+        if (updater.canInstall()) install(ready) else {
+            openedFor = ready.file.path
+            Toast.makeText(context, "Permita instalar atualizações deste app e volte", Toast.LENGTH_LONG).show()
+            unknownSources.launch(updater.unknownSourcesSettingsIntent())
+        }
+    }
+
+    Section("Atualizações") {
+        Text("Versão instalada: ${updater.currentVersion}", style = MaterialTheme.typography.bodyMedium)
+        when (val st = state) {
+            UpdateState.Idle -> Hint("Procura a versão mais nova publicada no GitHub.")
+            UpdateState.Checking -> Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.width(10.dp))
+                Text("Procurando…")
+            }
+            is UpdateState.UpToDate -> StatusLine("Você já está na versão mais nova", CallGreen)
+            is UpdateState.Downloading -> Column {
+                Text("Baixando a versão ${st.version}…")
+                Spacer(Modifier.height(6.dp))
+                if (st.progress != null) {
+                    LinearProgressIndicator(progress = { st.progress }, modifier = Modifier.fillMaxWidth())
+                } else {
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                }
+            }
+            is UpdateState.ReadyToInstall -> Column {
+                StatusLine("Versão ${st.version} baixada", CallGreen)
+                Spacer(Modifier.height(6.dp))
+                Button(
+                    onClick = {
+                        if (updater.canInstall()) install(st) else unknownSources.launch(updater.unknownSourcesSettingsIntent())
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("Instalar versão ${st.version}") }
+            }
+            is UpdateState.Error -> StatusLine(st.message, HangupRed)
+        }
+        val busy = state is UpdateState.Checking || state is UpdateState.Downloading
+        if (state !is UpdateState.ReadyToInstall) {
+            OutlinedButton(
+                onClick = { scope.launch { updater.checkAndDownload() } },
+                enabled = !busy,
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("Buscar atualizações") }
+        }
     }
 }

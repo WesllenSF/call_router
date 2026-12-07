@@ -49,6 +49,9 @@ class ContactsRepository(private val context: Context) {
     private val resolver = context.contentResolver
     private val _contacts = MutableStateFlow<List<Contact>>(emptyList())
     val contacts: StateFlow<List<Contact>> = _contacts
+    private val _index = MutableStateFlow(ContactSearchIndex.EMPTY)
+    /** Índice de busca, montado fora da thread da tela a cada carga (BUG-008). */
+    val index: StateFlow<ContactSearchIndex> = _index
     private val nameCache = LruCache<String, String>(200)
 
     fun canRead() = context.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
@@ -80,7 +83,9 @@ class ContactsRepository(private val context: Context) {
                 }
             }
         }
-        _contacts.value = byId.values.toList()
+        val sorted = PhoneNumbers.sortedForIndex(byId.values.toList()) { it.name }
+        _index.value = ContactSearchIndex(sorted)
+        _contacts.value = sorted
     }
 
     fun byId(id: Long): Contact? = _contacts.value.firstOrNull { it.id == id }

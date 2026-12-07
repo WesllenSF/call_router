@@ -110,3 +110,20 @@ que desinstala o app no fim e apaga a conta SIP e os ajustes do celular.
 - **Teste de regressão:** `test/.../regression/Bug007ContrasteSeloRotaTest.kt` (JVM; mede o
   contraste nos fundos claro, escuro e da tela de ligação).
 - **Status:** corrigido em 07/12/2026.
+
+## BUG-008 — Atraso ao digitar no teclado e ao buscar na agenda
+- **Onde:** aba Teclado (sugestões e nome do contato enquanto digita) e busca da aba Contatos.
+  Relatado pelo usuário no uso real, com a agenda completa.
+- **Sintoma:** cada dígito demorava a aparecer; a busca da agenda também "engasgava".
+- **Causa:** a cada tecla, a agenda INTEIRA era percorrida na thread da tela, refazendo para cada
+  contato remoção de acentos, separação do nome em palavras por expressão regular, conversão T9 e
+  comparação de todos os números (também para achar o nome do número digitado). Quanto maior a
+  agenda, maior o travamento.
+- **Correção:** `data/ContactSearchIndex.kt` pré-calcula tudo uma vez por carga da agenda (fora da
+  thread da tela, em `ContactsRepository.refresh`); o teclado e a busca usam o índice via
+  `produceState` + `Dispatchers.Default` — uma tecla nova cancela a busca anterior e a tela não
+  espera. Nome do número digitado: mapa pelos últimos 8 dígitos (consulta direta).
+- **Teste de regressão:** `test/.../regression/Bug008BuscaLentaTest.kt` (JVM): mesmo resultado da
+  regra antiga e ≥ 5× mais rápido por tecla em agenda de 5.000 contatos. Conferido que falha ao
+  reintroduzir o cálculo por tecla (antigo 89 ms × 63 ms).
+- **Status:** corrigido em 07/12/2026.

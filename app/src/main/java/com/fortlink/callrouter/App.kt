@@ -11,6 +11,7 @@ import com.fortlink.callrouter.sip.SipManager
 import com.fortlink.callrouter.sip.SipPhoneAccount
 import com.fortlink.callrouter.telecom.CallNotifications
 import com.fortlink.callrouter.telecom.CallRegistry
+import com.fortlink.callrouter.update.Updater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -31,6 +32,8 @@ class App : Application() {
         private set
     lateinit var callLog: CallLogRepository
         private set
+    lateinit var updater: Updater
+        private set
 
     /** Última leitura das redes (atualizada pela tela enquanto visível e antes de cada ligação). */
     val snapshot = MutableStateFlow(NetworkSnapshot())
@@ -44,6 +47,8 @@ class App : Application() {
         contacts = ContactsRepository(this)
         callLog = CallLogRepository(this)
         sip = SipManager(this, settings)
+        updater = Updater(this)
+        updater.cleanup()
         CallNotifications.createChannels(this)
         SipPhoneAccount.register(this)
 

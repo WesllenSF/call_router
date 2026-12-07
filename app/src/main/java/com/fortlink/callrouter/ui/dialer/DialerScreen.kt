@@ -47,6 +47,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -79,6 +80,8 @@ import com.fortlink.callrouter.ui.theme.CallGreen
 import com.fortlink.callrouter.ui.theme.ChipOrange
 import com.fortlink.callrouter.ui.theme.SipBlue
 import com.fortlink.callrouter.util.PhoneNumbers
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private val KEYS = listOf(
     "1" to "", "2" to "ABC", "3" to "DEF",
@@ -107,7 +110,7 @@ fun DialerScreen(
     val settings by app.settings.state.collectAsStateWithLifecycle()
     val snapshot by app.snapshot.collectAsStateWithLifecycle()
     val sipStatus by app.sip.status.collectAsStateWithLifecycle()
-    val contacts by app.contacts.contacts.collectAsStateWithLifecycle()
+    val index by app.contacts.index.collectAsStateWithLifecycle()
     val recents by app.callLog.recents.collectAsStateWithLifecycle()
     var chooser by remember { mutableStateOf(false) }
     val view = LocalView.current
@@ -138,17 +141,14 @@ fun DialerScreen(
         onCall(number, forced)
     }
 
+    // BUG-008: a busca usa o índice pronto e roda fora da thread da tela; uma tecla nova cancela
+    // a busca anterior (produceState reinicia), então digitar nunca espera pela agenda.
     val digits = number.filter { it.isDigit() }
-    val matches: List<Contact> = remember(digits, contacts) {
-        if (digits.length < 2) emptyList()
-        else contacts.filter { c ->
-            PhoneNumbers.matchesT9(c.name, digits) ||
-                c.phones.any { it.number.filter(Char::isDigit).contains(digits) }
-        }.take(8)
+    val matches by produceState(emptyList<Contact>(), digits, index) {
+        value = if (digits.length < 2) emptyList() else withContext(Dispatchers.Default) { index.dialerMatches(digits) }
     }
-    val knownName = remember(number, contacts) {
-        if (number.length < 3) null
-        else contacts.firstOrNull { c -> c.phones.any { PhoneNumbers.sameNumber(it.number, number) } }?.name
+    val knownName by produceState<String?>(null, number, index) {
+        value = withContext(Dispatchers.Default) { index.nameForNumber(number) }
     }
 
     Column(modifier.fillMaxSize().padding(horizontal = 16.dp)) {
@@ -193,7 +193,7 @@ fun DialerScreen(
             )
             when {
                 emergency -> Text("Emergência: sempre pelo chip", color = Color(0xFFE53935), fontSize = 13.sp)
-                knownName != null -> Text(knownName, color = MaterialTheme.colorScheme.primary, fontSize = 14.sp)
+                knownName != null -> Text(knownName.orEmpty(), color = MaterialTheme.colorScheme.primary, fontSize = 14.sp)
                 number.length >= 3 -> TextButton(onClick = { onAddContact(number) }) {
                     Icon(Icons.Filled.PersonAdd, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))

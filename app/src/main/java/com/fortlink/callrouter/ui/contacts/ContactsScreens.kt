@@ -52,6 +52,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -65,7 +66,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fortlink.callrouter.App
-import com.fortlink.callrouter.data.Contact
+import com.fortlink.callrouter.data.ContactSearchIndex
 import com.fortlink.callrouter.data.ContactAccount
 import com.fortlink.callrouter.data.PhoneType
 import com.fortlink.callrouter.routing.Route
@@ -74,7 +75,9 @@ import com.fortlink.callrouter.ui.theme.CallGreen
 import com.fortlink.callrouter.ui.theme.ChipOrange
 import com.fortlink.callrouter.ui.theme.SipBlue
 import com.fortlink.callrouter.util.PhoneNumbers
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 // ------------------------------------------------------------------ lista
 
@@ -85,29 +88,23 @@ fun ContactsScreen(
     onCall: (String, Route?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val contacts by App.instance.contacts.contacts.collectAsStateWithLifecycle()
-    ContactsListContent(contacts, onOpen, onNew, onCall, modifier)
+    val index by App.instance.contacts.index.collectAsStateWithLifecycle()
+    ContactsListContent(index, onOpen, onNew, onCall, modifier)
 }
 
 /** Lista de contatos com busca e botão de novo contato (separada para os testes de interface). */
 @Composable
 fun ContactsListContent(
-    contacts: List<Contact>,
+    index: ContactSearchIndex,
     onOpen: (Long) -> Unit,
     onNew: () -> Unit,
     onCall: (String, Route?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var query by remember { mutableStateOf("") }
-    val sorted = remember(contacts) { PhoneNumbers.sortedForIndex(contacts) { it.name } }
-    val filtered = remember(query, sorted) {
-        val q = PhoneNumbers.stripAccents(query.trim()).lowercase()
-        val qDigits = query.filter { it.isDigit() }
-        if (q.isEmpty()) sorted
-        else sorted.filter { c ->
-            PhoneNumbers.stripAccents(c.name).lowercase().contains(q) ||
-                (qDigits.length >= 3 && c.phones.any { it.number.filter(Char::isDigit).contains(qDigits) })
-        }
+    // BUG-008: busca no índice pronto, fora da thread da tela (a lista já vem ordenada — BUG-002).
+    val filtered by produceState(index.search(""), query, index) {
+        value = withContext(Dispatchers.Default) { index.search(query) }
     }
 
     Box(modifier.fillMaxSize()) {
@@ -127,7 +124,7 @@ fun ContactsListContent(
             if (filtered.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
-                        if (contacts.isEmpty()) "Nenhum contato (verifique a permissão de contatos)" else "Nada encontrado",
+                        if (index.size == 0) "Nenhum contato (verifique a permissão de contatos)" else "Nada encontrado",
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                     )
                 }

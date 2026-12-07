@@ -13,6 +13,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.fortlink.callrouter.data.Contact
+import com.fortlink.callrouter.data.ContactSearchIndex
 import com.fortlink.callrouter.data.PhoneEntry
 import com.fortlink.callrouter.ui.contacts.ContactsListContent
 import org.junit.Assert.assertTrue
@@ -34,7 +35,7 @@ class Bug003BotaoNovoContatoTest {
         }
         rule.setContent {
             Box(Modifier.width(360.dp).height(600.dp)) {
-                ContactsListContent(lista, onOpen = {}, onNew = {}, onCall = { _, _ -> })
+                ContactsListContent(ContactSearchIndex(lista), onOpen = {}, onNew = {}, onCall = { _, _ -> })
             }
         }
         val ultimo = "Ligar para Contato 30"
