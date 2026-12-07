@@ -48,7 +48,7 @@ class App : Application() {
         callLog = CallLogRepository(this)
         sip = SipManager(this, settings)
         updater = Updater(this)
-        updater.cleanup()
+        scope.launch { updater.restore() }
         CallNotifications.createChannels(this)
         SipPhoneAccount.register(this)
 

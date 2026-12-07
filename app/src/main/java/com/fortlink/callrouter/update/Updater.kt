@@ -41,6 +41,46 @@ class Updater(private val context: Context) {
 
     val currentVersion: String = BuildConfig.VERSION_NAME
 
+    private val prefs = context.getSharedPreferences("updates", Context.MODE_PRIVATE)
+
+    /** Abrir o instalador sozinho uma vez (download recém-concluído ou volta da tela de permissão). */
+    @Volatile private var autoOpen = false
+
+    fun takeAutoOpen(): Boolean {
+        val v = autoOpen
+        autoOpen = false
+        return v
+    }
+
+    /**
+     * O usuário foi mandado à tela "instalar apps desconhecidos". Ao liberar, o Android mata o
+     * processo (BUG-009); com esta marca o instalador abre sozinho quando o app voltar.
+     */
+    fun awaitingPermission(file: File) {
+        prefs.edit().putString(KEY_WAITING, file.name).apply()
+    }
+
+    /**
+     * Ao abrir o app: apaga downloads velhos/incompletos e, se houver um APK novo já baixado,
+     * volta ao estado "pronto para instalar" (BUG-009). Só lê o disco se houver arquivo.
+     */
+    suspend fun restore() = withContext(Dispatchers.IO) {
+        val current = AppVersion.parse(currentVersion) ?: return@withContext
+        val names = dir.list()?.toList().orEmpty()
+        UpdateFiles.toDelete(names, current).forEach { File(dir, it).delete() }
+        val waiting = prefs.getString(KEY_WAITING, null)
+        prefs.edit().remove(KEY_WAITING).apply()
+        val name = UpdateFiles.pending(names, current) ?: return@withContext
+        val file = File(dir, name)
+        if (verify(file) != null) {
+            file.delete()
+            return@withContext
+        }
+        if (_state.value != UpdateState.Idle) return@withContext
+        autoOpen = waiting == name
+        _state.value = UpdateState.ReadyToInstall(UpdateFiles.versionOf(name).toString(), file)
+    }
+
     /** Verifica e, havendo versão nova, já baixa e confere o APK. */
     suspend fun checkAndDownload() = withContext(Dispatchers.IO) {
         if (_state.value is UpdateState.Checking || _state.value is UpdateState.Downloading) return@withContext
@@ -68,6 +108,7 @@ class Updater(private val context: Context) {
                 _state.value = UpdateState.Error(problem)
                 return@withContext
             }
+            autoOpen = true
             _state.value = UpdateState.ReadyToInstall(remote.toString(), file)
         } catch (e: IOException) {
             Log.w(tag, "Falha ao atualizar", e)
@@ -101,7 +142,7 @@ class Updater(private val context: Context) {
     private fun download(releaseTag: String, version: String): File {
         dir.mkdirs()
         dir.listFiles()?.forEach { it.delete() } // só guarda um download por vez
-        val target = File(dir, "RoteadorChamadas-$version.apk")
+        val target = File(dir, UpdateFiles.fileName(AppVersion.parse(version)!!))
         val partial = File(dir, target.name + ".part")
         _state.value = UpdateState.Downloading(version, null)
         val c = open(GithubReleases.downloadUrl(releaseTag), followRedirects = true)
@@ -169,12 +210,7 @@ class Updater(private val context: Context) {
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 
-    /** Apaga APKs baixados que já foram instalados (chamado ao abrir o app). */
-    fun cleanup() {
-        val current = AppVersion.parse(currentVersion) ?: return
-        dir.listFiles()?.forEach { f ->
-            val v = AppVersion.parse(f.name.removePrefix("RoteadorChamadas-").substringBefore(".apk"))
-            if (v == null || v <= current) f.delete()
-        }
+    private companion object {
+        const val KEY_WAITING = "waiting_permission"
     }
 }

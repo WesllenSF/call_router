@@ -127,3 +127,20 @@ que desinstala o app no fim e apaga a conta SIP e os ajustes do celular.
   regra antiga e ≥ 5× mais rápido por tecla em agenda de 5.000 contatos. Conferido que falha ao
   reintroduzir o cálculo por tecla (antigo 89 ms × 63 ms).
 - **Status:** corrigido em 07/12/2026.
+
+## BUG-009 — Atualização "esquecida" depois de liberar a instalação
+- **Onde:** Ajustes → Atualizações, na primeira atualização pelo app (encontrado no teste da
+  0.1.9 → 0.2.0 no Moto G10).
+- **Sintoma:** o app baixava a versão nova e abria "Instalar apps desconhecidos"; depois de liberar
+  e voltar, a tela mostrava de novo "Buscar atualizações" e o instalador não abria.
+- **Causa:** ao mudar essa permissão o Android mata o processo do app ("REQUEST_INSTALL_PACKAGES
+  changed"). O estado "pronto para instalar" só existia na memória e se perdia; o APK continuava
+  no cache, mas ninguém o reencontrava. (A limpeza antiga também deixava `.apk.part` de downloads
+  interrompidos para trás.)
+- **Correção:** `Updater.restore()` (chamado ao abrir o app, em segundo plano) apaga arquivos
+  velhos/incompletos e, havendo APK mais novo já baixado, confere de novo e volta ao estado
+  "Instalar versão X". Ao mandar o usuário para a permissão, uma marca é salva; na volta o
+  instalador abre sozinho uma vez. Regras de arquivos em `UpdateFiles` (`update/AppVersion.kt`).
+- **Teste de regressão:** `test/.../regression/Bug009AtualizacaoPerdidaTest.kt` (JVM) + teste
+  manual no aparelho (liberar a permissão pela primeira vez e conferir que o instalador abre).
+- **Status:** corrigido em 07/12/2026.

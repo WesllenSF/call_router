@@ -56,8 +56,12 @@ if (git diff --name-only -- $gradle) {
     git commit -m "Versão $Versao" -m $(if ($Notas) { $Notas } else { "Publicação da versão $Versao." })
 }
 git tag -a "v$Versao" -m "Versão $Versao"
-git push origin HEAD --tags
-if ($LASTEXITCODE -ne 0) { Parar "Falha no push (a Release não foi criada)." }
+# O git escreve o progresso no stderr; com "Stop" o PowerShell 5.1 trataria isso como erro.
+$ErrorActionPreference = "Continue"
+git push origin HEAD --tags 2>&1 | Out-Host
+$codigoPush = $LASTEXITCODE
+$ErrorActionPreference = "Stop"
+if ($codigoPush -ne 0) { Parar "Falha no push (a Release não foi criada)." }
 
 # 5) Release com o APK
 if (-not $Notas) { $Notas = "Versão $Versao" }

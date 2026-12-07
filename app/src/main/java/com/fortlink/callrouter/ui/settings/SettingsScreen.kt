@@ -385,14 +385,19 @@ private fun UpdateSection() {
         if (ready != null && updater.canInstall()) install(ready)
     }
 
+    fun askPermission(ready: UpdateState.ReadyToInstall) {
+        openedFor = ready.file.path
+        // Ao liberar, o Android reinicia o app; a marca faz o instalador abrir na volta (BUG-009).
+        updater.awaitingPermission(ready.file)
+        Toast.makeText(context, "Permita instalar atualizações deste app e volte", Toast.LENGTH_LONG).show()
+        unknownSources.launch(updater.unknownSourcesSettingsIntent())
+    }
+
     LaunchedEffect(state) {
         val ready = state as? UpdateState.ReadyToInstall ?: return@LaunchedEffect
         if (openedFor == ready.file.path) return@LaunchedEffect
-        if (updater.canInstall()) install(ready) else {
-            openedFor = ready.file.path
-            Toast.makeText(context, "Permita instalar atualizações deste app e volte", Toast.LENGTH_LONG).show()
-            unknownSources.launch(updater.unknownSourcesSettingsIntent())
-        }
+        if (!updater.takeAutoOpen()) return@LaunchedEffect
+        if (updater.canInstall()) install(ready) else askPermission(ready)
     }
 
     Section("Atualizações") {
@@ -419,7 +424,7 @@ private fun UpdateSection() {
                 Spacer(Modifier.height(6.dp))
                 Button(
                     onClick = {
-                        if (updater.canInstall()) install(st) else unknownSources.launch(updater.unknownSourcesSettingsIntent())
+                        if (updater.canInstall()) install(st) else askPermission(st)
                     },
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text("Instalar versão ${st.version}") }

@@ -22,6 +22,33 @@ data class AppVersion(val major: Int, val minor: Int, val patch: Int) : Comparab
     }
 }
 
+/**
+ * Regras da pasta de downloads (cache/updates). O Android mata o processo quando o usuário libera
+ * "instalar apps desconhecidos" (BUG-009): o download já conferido precisa ser reencontrado ao
+ * reabrir o app, em vez de pedir para buscar de novo.
+ */
+object UpdateFiles {
+    private const val PREFIX = "RoteadorChamadas-"
+    private const val SUFFIX = ".apk"
+
+    fun fileName(version: AppVersion) = "$PREFIX$version$SUFFIX"
+
+    /** Versão de um APK baixado, ou null para qualquer outro arquivo (ex. ".apk.part" interrompido). */
+    fun versionOf(name: String): AppVersion? {
+        if (!name.startsWith(PREFIX) || !name.endsWith(SUFFIX)) return null
+        return AppVersion.parse(name.removePrefix(PREFIX).removeSuffix(SUFFIX))
+    }
+
+    /** Arquivos a apagar: downloads incompletos, desconhecidos ou de versões já instaladas. */
+    fun toDelete(names: List<String>, current: AppVersion): List<String> =
+        names.filter { n -> versionOf(n).let { it == null || it <= current } }
+
+    /** Download mais novo que a versão instalada, que ainda falta instalar. */
+    fun pending(names: List<String>, current: AppVersion): String? =
+        names.mapNotNull { n -> versionOf(n)?.takeIf { it > current }?.let { n to it } }
+            .maxByOrNull { it.second }?.first
+}
+
 /** Regras de onde as versões ficam no GitHub (sem usar a API, que tem limite por IP). */
 object GithubReleases {
     const val REPO = "WesllenSF/call_router"
