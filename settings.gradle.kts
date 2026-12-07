@@ -14,7 +14,7 @@ dependencyResolutionManagement {
         // Linphone SDK (motor SIP)
         maven {
             url = uri("https://download.linphone.org/maven_repository")
-            content { includeGroupByRegex("org\.linphone.*") }
+            content { includeGroupByRegex("org\\.linphone.*") }
         }
     }
 }
