@@ -163,3 +163,18 @@ que desinstala o app no fim e apaga a conta SIP e os ajustes do celular.
 - **Teste de regressão:** `test/.../regression/Bug010ChamadaSemSomTest.kt` (JVM) + teste no
   aparelho com chamada SIP real.
 - **Status:** corrigido em 07/12/2026.
+
+## BUG-011 — Toque baixo, saindo pelo alto-falante de ouvido
+- **Onde:** chamada recebida, depois da correção do BUG-010. Relatado no Galaxy S20 (alto-falante
+  estéreo: o de ouvido também funciona como alto-falante).
+- **Sintoma:** o celular tocava, mas baixo, pelo alto-falante de chamada e não pelo de
+  música/notificações.
+- **Causa provável:** durante a chamada recebida o Android põe o áudio em modo de telefonia
+  (`MODE_RINGTONE`, pedido pelo Telecom) e, nesse modo, alguns aparelhos mandam o toque para o
+  alto-falante de ouvido.
+- **Correção:** o `Ringer` toca com `MediaPlayer` e pede explicitamente o alto-falante
+  (`setPreferredDevice(TYPE_BUILTIN_SPEAKER)`), exceto com fone com fio/USB/Bluetooth conectado.
+  Registros de diagnóstico (modo de áudio, alto-falante forçado, toque do Linphone desligado).
+- **Teste de regressão:** depende do roteamento de áudio do aparelho (sem teste JVM possível):
+  teste manual com chamada SIP real no S20 — o toque deve sair alto pelo alto-falante de baixo.
+- **Status:** corrigido em 07/12/2026 (0.2.2), aguardando confirmação no S20.

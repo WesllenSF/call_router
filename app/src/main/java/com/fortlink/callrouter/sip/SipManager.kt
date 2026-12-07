@@ -165,6 +165,7 @@ class SipManager(private val context: Context, private val settings: SettingsRep
         // BUG-010); deixar os dois ligados poderia tocar em dobro.
         c.isNativeRingingEnabled = false
         c.ring = null
+        Log.w(tag, "Toque do Linphone: nativo=${c.isNativeRingingEnabled}, arquivo=${c.ring}")
         c.setKeepAliveEnabled(true)
         c.setMaxCalls(1) // uma ligação SIP por vez: a segunda recebe "ocupado"
         c.setIncTimeout(45)

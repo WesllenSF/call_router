@@ -3,8 +3,9 @@ package com.fortlink.callrouter.telecom
 import android.app.NotificationManager
 import android.content.Context
 import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
 import android.media.AudioManager
-import android.media.Ringtone
+import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.media.ToneGenerator
 import android.os.VibrationEffect
@@ -61,7 +62,7 @@ object RingPolicy {
 object Ringer {
     private const val TAG = "Ringer"
     private var ringingFor: String? = null
-    private var ringtone: Ringtone? = null
+    private var player: MediaPlayer? = null
     private var vibrator: Vibrator? = null
     private var beeper: ToneGenerator? = null
 
@@ -87,7 +88,7 @@ object Ringer {
             vibrateWhenRinging = Settings.System.getInt(context.contentResolver, "vibrate_when_ringing", 0) == 1,
             inAnotherCall = inAnother,
         )
-        Log.i(TAG, "Chamada recebida: $plan")
+        Log.w(TAG, "Chamada recebida: $plan")
         if (plan.sound) startSound(context)
         if (plan.vibrate) startVibration(context)
         if (plan.waitingBeep) beep()
@@ -125,15 +126,35 @@ object Ringer {
         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
         .build()
 
+    /** Fones com fio, USB ou Bluetooth: aí o toque segue o roteamento normal do Android. */
+    private val HEADSET_TYPES = setOf(
+        AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+        AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+        AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+    )
+
+    /**
+     * Toque pelo alto-falante (o de música/notificações). BUG-011: durante a chamada recebida o
+     * áudio fica em modo de telefonia e o toque saía baixo pelo alto-falante de ouvido; por isso o
+     * alto-falante é pedido explicitamente, a menos que haja fone conectado.
+     */
     private fun startSound(context: Context) {
         runCatching {
+            val am = context.getSystemService(AudioManager::class.java)
+            val outputs = am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+            val speaker = if (outputs.any { it.type in HEADSET_TYPES }) null
+            else outputs.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
             val uri = RingtoneManager.getActualDefaultRingtoneUri(context, RingtoneManager.TYPE_RINGTONE)
                 ?: Settings.System.DEFAULT_RINGTONE_URI
-            ringtone = RingtoneManager.getRingtone(context, uri)?.apply {
-                audioAttributes = ringAttributes
+            player = MediaPlayer().apply {
+                setAudioAttributes(ringAttributes)
+                setDataSource(context, uri)
                 isLooping = true
-                play()
+                if (speaker != null) setPreferredDevice(speaker)
+                setOnPreparedListener { it.start() }
+                prepareAsync()
             }
+            Log.w(TAG, "Tocando (modo de áudio ${am.mode}, alto-falante forçado: ${speaker != null})")
         }.onFailure { Log.w(TAG, "Falha ao tocar", it) }
     }
 
@@ -155,8 +176,8 @@ object Ringer {
 
     fun stop() {
         ringingFor = null
-        ringtone?.stop()
-        ringtone = null
+        player?.let { runCatching { it.stop() }; it.release() }
+        player = null
         vibrator?.cancel()
         vibrator = null
         beeper?.release()
