@@ -49,4 +49,16 @@ Depois, em **Ajustes → Conta SIP**: ramal, senha, servidor do PABX, porta e tr
 | `service/` | Serviço leve que liga/desliga o SIP conforme o Wi-Fi |
 | `ui/` | Teclado, Recentes, Contatos, Ajustes, tela de ligação |
 
-Licença do Linphone: GPLv3 — adequado ao uso interno; distribuição fechada exige licença comercial.
+## Licença
+
+Código aberto sob a **GNU GPL v3** (arquivo [LICENSE](LICENSE)) — a mesma licença do Linphone SDK,
+usado como motor SIP. Quem distribuir versões modificadas precisa publicar o código também sob GPLv3.
+
+## Atualizações
+
+Ajustes → Atualizações → **Buscar atualizações**: o app procura a última Release em
+<https://github.com/WesllenSF/call_router/releases>, baixa o `RoteadorChamadas.apk`, confere que é
+deste app e assinado com a mesma chave, e abre o instalador do Android.
+
+Publicar uma versão: `.\scripts\publicar.ps1 -Versao 0.2.1 -Notas "o que mudou"` (precisa do
+`gh` logado e do `keystore.properties` com a chave de assinatura, que fica fora do git).
