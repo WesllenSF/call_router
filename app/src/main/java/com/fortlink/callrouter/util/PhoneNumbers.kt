@@ -55,6 +55,28 @@ object PhoneNumbers {
     fun stripAccents(s: String): String =
         Normalizer.normalize(s, Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "")
 
+    /**
+     * Letra do índice da lista de contatos: a primeira LETRA do nome (BUG-002: antes era o primeiro
+     * caractere, e "(Apelido) Nome" caía no grupo "#").
+     */
+    fun indexLetter(name: String): Char =
+        stripAccents(name).firstOrNull { it.isLetter() }?.uppercaseChar() ?: '#'
+
+    /**
+     * Ordena para a lista com índice: pela letra do índice ("#" no fim) e depois pelo nome a partir
+     * da primeira letra. Assim cada letra aparece uma única vez como cabeçalho.
+     */
+    fun <T> sortedForIndex(items: List<T>, name: (T) -> String): List<T> =
+        items.sortedWith(
+            compareBy<T>({ indexLetter(name(it)) == '#' }, { indexLetter(name(it)) }, { sortKey(name(it)) }),
+        )
+
+    private fun sortKey(name: String): String {
+        val plain = stripAccents(name).lowercase()
+        val first = plain.indexOfFirst { it.isLetter() }
+        return if (first >= 0) plain.substring(first) else plain
+    }
+
     /** Converte cada palavra do nome em dígitos do teclado (José → 5673). */
     fun t9Words(name: String): List<String> =
         stripAccents(name).lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }

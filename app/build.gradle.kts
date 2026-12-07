@@ -16,11 +16,16 @@ android {
         versionName = "0.1.0"
         // Só ARM 64 bits: reduz bastante o tamanho do APK (Linphone traz bibliotecas nativas).
         ndk { abiFilters += listOf("arm64-v8a") }
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8 remove o código não usado (o APK cai de ~90 MB para algo perto do tamanho do Linphone).
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // Assinado com a chave de depuração: uso interno, instalação direta (sem Play Store).
             signingConfig = signingConfigs.getByName("debug")
         }
     }
@@ -54,4 +59,11 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
 
     testImplementation("junit:junit:4.13.2")
+
+    // Testes de interface no aparelho (regressão de bugs visuais)
+    androidTestImplementation(platform("androidx.compose:compose-bom:2024.10.01"))
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

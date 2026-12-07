@@ -57,6 +57,13 @@ object Quality {
     fun chip(s: NetworkSnapshot): Int =
         if (!s.cellInService) 0 else s.cellLevel.coerceIn(0, 4) * 25
 
+    /**
+     * Qualidade 0..100 em barras 0..4 para a tela, arredondando para cima: 1–25 = 1 barra,
+     * 26–50 = 2, 51–75 = 3, 76–100 = 4. Assim o nível do chip (n × 25) volta exatamente a n.
+     * BUG-006: a regra antiga (q < 50 → 2…) mostrava uma barra a mais.
+     */
+    fun bars(q: Int): Int = ((q.coerceIn(0, 100) + 24) / 25)
+
     /** RSSI do Wi-Fi para 0..100: -90 dBm ou pior = 0, -50 dBm ou melhor = 100. */
     fun rssiToQuality(rssi: Int): Int = ((rssi + 90) * 100 / 40).coerceIn(0, 100)
 

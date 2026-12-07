@@ -11,7 +11,10 @@ Rodar todos os testes (unitários + regressão):
 $env:JAVA_HOME="C:\Program Files\Java\jdk-17"; .\gradlew.bat testDebugUnitTest
 ```
 
-Ou simplesmente `.\scripts\testes.ps1`.
+Ou simplesmente `.\scripts\testes.ps1`. Para incluir os testes de interface no celular conectado
+(bugs visuais, pasta `app/src/androidTest/.../regression/`): `.\scripts\testes.ps1 -Aparelho`.
+O script instala e roda os testes com `am instrument` — **não** use `gradlew connectedAndroidTest`,
+que desinstala o app no fim e apaga a conta SIP e os ajustes do celular.
 
 ---
 
@@ -25,3 +28,85 @@ Ou simplesmente `.\scripts\testes.ps1`.
 - **Teste de regressão:** `regression/BugNNN...Test.kt`
 - **Status:** corrigido em <data>
 -->
+
+## BUG-001 — Sugestões de contato cortadas no teclado
+- **Onde:** aba Teclado, lista de sugestões que aparece ao digitar (Moto G10, Android 11).
+- **Sintoma:** ao digitar "190", a terceira sugestão aparecia cortada pela metade no topo e não
+  dava para rolar até ela.
+- **Causa:** as sugestões ficavam numa `Column` fixa alinhada embaixo; quando não cabiam no
+  espaço entre o painel de rotas e o número, o excesso era simplesmente cortado.
+- **Correção:** `SuggestionList` virou `LazyColumn(reverseLayout = true)` — rolável, com a melhor
+  sugestão junto ao número digitado; limite subiu de 3 para 8 sugestões
+  (`ui/dialer/DialerScreen.kt`).
+- **Teste de regressão:** `androidTest/.../regression/Bug001SugestoesCortadasTest.kt` (aparelho).
+- **Status:** corrigido em 07/12/2026.
+
+## BUG-002 — Contatos com nome iniciado por símbolo agrupados em "#"
+- **Onde:** aba Contatos.
+- **Sintoma:** contatos salvos como "(Apelido) Nome Sobrenome" apareciam todos sob o cabeçalho
+  "#", embora o avatar mostrasse a letra certa.
+- **Causa:** o cabeçalho usava o primeiro *caractere* do nome ("("), e o avatar a primeira
+  *letra*. Além disso, o Android ordena pelo primeiro caractere, então só corrigir a letra faria
+  o cabeçalho "A" aparecer duas vezes.
+- **Correção:** `PhoneNumbers.indexLetter` usa a primeira letra; nova
+  `PhoneNumbers.sortedForIndex` reordena a lista pela letra do índice ("#" no fim)
+  (`util/PhoneNumbers.kt`, `ui/contacts/ContactsScreens.kt`).
+- **Teste de regressão:** `test/.../regression/Bug002IndiceContatosTest.kt` (JVM).
+- **Status:** corrigido em 07/12/2026.
+
+## BUG-003 — Botão "+" cobria o botão de ligar dos últimos contatos
+- **Onde:** aba Contatos, fim da lista.
+- **Sintoma:** mesmo rolando até o fim, o botão flutuante "+" (novo contato) ficava em cima do
+  ícone de ligar do último contato — não dava para tocar nele.
+- **Causa:** a `LazyColumn` não tinha espaço extra no fim para o botão flutuante.
+- **Correção:** `contentPadding = PaddingValues(bottom = 96.dp)` na lista
+  (`ui/contacts/ContactsScreens.kt`).
+- **Teste de regressão:** `androidTest/.../regression/Bug003BotaoNovoContatoTest.kt` (aparelho).
+- **Status:** corrigido em 07/12/2026.
+
+## BUG-004 — Texto encostado na chave liga/desliga em Ajustes
+- **Onde:** Ajustes → Roteamento → "SIP pelos dados móveis".
+- **Sintoma:** a explicação terminava colada na chave (sem folga), difícil de ler.
+- **Causa:** `Row` com o texto em `weight(1f)` e a `Switch` logo em seguida, sem espaçamento.
+- **Correção:** componente `SwitchRow` com `Spacer(12.dp)` antes da chave
+  (`ui/settings/SettingsScreen.kt`).
+- **Teste de regressão:** `androidTest/.../regression/Bug004TextoEncostaNaChaveTest.kt` (aparelho).
+- **Status:** corrigido em 07/12/2026.
+
+## BUG-005 — Registro SIP desistia na primeira falha
+- **Onde:** motor SIP (`SipManager`), encontrado testando com um servidor que não responde.
+- **Sintoma:** se o PABX não respondia (reinício, queda de internet), o status ficava em
+  "Falha: io error" para sempre: o app só tentava registrar de novo quando o Wi-Fi caía e
+  voltava. Nesse meio-tempo chamadas SIP não chegavam e o roteamento nunca usava o SIP.
+- **Causa:** o Linphone não repete o REGISTER depois de um erro de rede (`IOError`); o app não
+  tinha nenhuma política de nova tentativa. A mensagem também era o texto técnico do Linphone.
+- **Correção:** nova classe `sip/RegistrationRetry.kt` (esperas de 30 s, 1, 2, 4 e no máximo
+  5 min; zera ao registrar; não repete senha recusada) ligada ao `SipManager`, que chama
+  `refreshRegisters()` só se ainda houver Wi-Fi. Mensagens em português ("Servidor SIP não
+  responde — nova tentativa em 30s").
+- **Verificado no aparelho:** falha às 13:27:58, nova tentativa às 13:28:28, depois espera de 1 min.
+- **Teste de regressão:** `test/.../regression/Bug005RegistroSemNovaTentativaTest.kt` (JVM).
+- **Status:** corrigido em 07/12/2026.
+
+## BUG-006 — Cartão "Chip" mostrava uma barra de sinal a mais
+- **Onde:** aba Teclado, cartões de rota (e diálogo "Ligar para…").
+- **Sintoma:** o cartão mostrava "3/4" enquanto o motivo da rota dizia "Sinal do chip bom (2/4)".
+- **Causa:** a qualidade do chip é `barras × 25` (2 barras = 50), mas a conversão de volta para
+  barras usava `q < 50 → 2`, `q < 75 → 3`… então 50 virava 3.
+- **Correção:** a conversão foi para `Quality.bars` (núcleo testável) arredondando para cima:
+  `(q + 24) / 25` (`routing/Routing.kt`, `ui/common/Components.kt`).
+- **Teste de regressão:** `test/.../regression/Bug006BarrasDoChipTest.kt` (JVM).
+- **Status:** corrigido em 07/12/2026.
+
+## BUG-007 — Selo "Chip"/"SIP" com contraste baixo
+- **Onde:** tela de ligação (selo "SIP" no topo), lista de Recentes e o texto "via …" do teclado.
+- **Sintoma:** o selo "SIP" era quase ilegível na tela de ligação (azul escuro sobre verde escuro);
+  no tema claro o laranja do "Chip" sobre fundo branco também ficava fraco.
+- **Causa:** o texto usava a cor "pura" da rota em qualquer fundo; contraste medido ≈ 2,5:1
+  (o mínimo recomendado para texto é 4,5:1).
+- **Correção:** `badgeColors(route, onDark)` escolhe um tom claro no fundo escuro e um tom escuro
+  no fundo claro; `RouteBadge` recebe `onDark` (a tela de ligação força `true`)
+  (`ui/common/Components.kt`, `ui/incall/InCallActivity.kt`, `ui/dialer/DialerScreen.kt`).
+- **Teste de regressão:** `test/.../regression/Bug007ContrasteSeloRotaTest.kt` (JVM; mede o
+  contraste nos fundos claro, escuro e da tela de ligação).
+- **Status:** corrigido em 07/12/2026.
