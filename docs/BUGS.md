@@ -146,3 +146,20 @@ que desinstala o app no fim e apaga a conta SIP e os ajustes do celular.
   Conferido no Moto G10 na atualização 0.2.0 → 0.2.1: processo morto e reiniciado, instalador
   abriu sozinho.
 - **Status:** corrigido em 07/12/2026 (versão 0.2.1).
+
+## BUG-010 — Chamada recebida em tela cheia, mas sem som
+- **Onde:** chamadas recebidas (SIP e, com o app como discador padrão, também do chip). Relatado
+  pelo usuário na 0.2.1.
+- **Sintoma:** a tela da chamada aparecia, mas o celular não tocava.
+- **Causa:** ninguém tocava. A conta SIP é "self-managed" (o Android não toca por ela) e o "toque
+  nativo" do Linphone não toca com essa integração; como discador padrão, o manifesto declara
+  `IN_CALL_SERVICE_RINGING`, ou seja, o próprio app deveria tocar. O canal da notificação estava
+  sem som contando com isso.
+- **Correção:** `telecom/Ringer.kt` toca o toque do aparelho em repetição (e vibra) enquanto houver
+  chamada recebida, e para ao atender, recusar ou desligar. A regra `RingPolicy` respeita modo
+  silencioso/vibrar, a opção "vibrar ao tocar" e o "Não perturbe" (ninguém / contatos / favoritos /
+  todos). Em outra ligação, só um bipe de espera. Toque do Linphone desligado para não tocar em
+  dobro.
+- **Teste de regressão:** `test/.../regression/Bug010ChamadaSemSomTest.kt` (JVM) + teste no
+  aparelho com chamada SIP real.
+- **Status:** corrigido em 07/12/2026.

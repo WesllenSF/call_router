@@ -23,7 +23,7 @@ object CallNotifications {
         val nm = context.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
             NotificationChannel(CH_INCOMING, "Chamadas recebidas", NotificationManager.IMPORTANCE_HIGH).apply {
-                setSound(null, null) // o toque vem do sistema / Linphone
+                setSound(null, null) // quem toca é o Ringer (BUG-010); som aqui tocaria só uma vez
                 enableVibration(false)
             },
         )

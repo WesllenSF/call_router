@@ -161,7 +161,10 @@ class SipManager(private val context: Context, private val settings: SettingsRep
         factory.setDebugMode(BuildConfig.DEBUG, "CallRouterSip")
         val c = factory.createCore(null, null, context)
         c.setUserAgent("RoteadorChamadas", BuildConfig.VERSION_NAME)
-        c.isNativeRingingEnabled = true // toque do próprio aparelho
+        // Sem toque do Linphone: com a conta "self-managed" quem toca é o app (telecom/Ringer.kt,
+        // BUG-010); deixar os dois ligados poderia tocar em dobro.
+        c.isNativeRingingEnabled = false
+        c.ring = null
         c.setKeepAliveEnabled(true)
         c.setMaxCalls(1) // uma ligação SIP por vez: a segunda recebe "ocupado"
         c.setIncTimeout(45)

@@ -33,10 +33,10 @@ class ContactSearchIndex(contacts: List<Contact>) {
         )
     }
 
-    /** Últimos 8 dígitos (ou o número inteiro, se curto) → nome. */
-    private val byNumber: Map<String, String> = HashMap<String, String>().also { map ->
+    /** Últimos 8 dígitos (ou o número inteiro, se curto) → contato. */
+    private val byNumber: Map<String, Contact> = HashMap<String, Contact>().also { map ->
         for (e in entries) for (d in e.phoneDigits) {
-            if (d.isNotEmpty()) map.putIfAbsent(numberKey(d), e.contact.name)
+            if (d.isNotEmpty()) map.putIfAbsent(numberKey(d), e.contact)
         }
     }
 
@@ -69,7 +69,10 @@ class ContactSearchIndex(contacts: List<Contact>) {
     }
 
     /** Nome do contato com esse número (ignora DDI/DDD), ou null. */
-    fun nameForNumber(number: String): String? {
+    fun nameForNumber(number: String): String? = contactForNumber(number)?.name
+
+    /** Contato com esse número (ignora DDI/DDD), ou null. */
+    fun contactForNumber(number: String): Contact? {
         val d = number.filter(Char::isDigit)
         if (d.length < 3) return null
         return byNumber[numberKey(d)]

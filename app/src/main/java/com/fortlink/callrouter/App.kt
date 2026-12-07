@@ -11,6 +11,7 @@ import com.fortlink.callrouter.sip.SipManager
 import com.fortlink.callrouter.sip.SipPhoneAccount
 import com.fortlink.callrouter.telecom.CallNotifications
 import com.fortlink.callrouter.telecom.CallRegistry
+import com.fortlink.callrouter.telecom.Ringer
 import com.fortlink.callrouter.update.Updater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -53,7 +54,12 @@ class App : Application() {
         SipPhoneAccount.register(this)
 
         // Notificações de chamada acompanham o estado das ligações.
-        scope.launch { CallRegistry.calls.collect { CallNotifications.sync(this@App, it) } }
+        scope.launch {
+            CallRegistry.calls.collect {
+                CallNotifications.sync(this@App, it)
+                Ringer.sync(this@App, it)
+            }
+        }
     }
 
     fun refreshSnapshot(): NetworkSnapshot {
