@@ -43,6 +43,60 @@ class Updater(private val context: Context) {
 
     private val prefs = context.getSharedPreferences("updates", Context.MODE_PRIVATE)
 
+    private val _available = MutableStateFlow(
+        UpdatePrompt.newerVersion(currentVersion, prefs.getString(KEY_LATEST, null)),
+    )
+
+    /** Versão nova publicada no GitHub (já normalizada), ou null se o app está em dia. */
+    val available: StateFlow<String?> = _available
+
+    private val _dismissed = MutableStateFlow(prefs.getString(KEY_DISMISSED, null))
+
+    /** Versão cujo pop-up o usuário pediu para não mostrar novamente. */
+    val dismissedPopup: StateFlow<String?> = _dismissed
+
+    /**
+     * Só consulta (sem baixar) qual é a última versão publicada e guarda. Uma requisição HEAD
+     * pequena; devolve a versão nova ou null. Usada ao abrir o app e pela verificação diária.
+     */
+    suspend fun checkLatest(): String? = withContext(Dispatchers.IO) {
+        val tag = latestTag() ?: return@withContext null
+        remember(tag)
+        _available.value
+    }
+
+    /** Consulta de novo só se a última consulta tiver mais de [maxAgeMs] (ao abrir o app). */
+    suspend fun checkIfStale(maxAgeMs: Long) {
+        val last = prefs.getLong(KEY_CHECKED_AT, 0L)
+        if (System.currentTimeMillis() - last < maxAgeMs) return
+        runCatching { checkLatest() }.onFailure { Log.i(tag, "Sem conexão para ver atualizações") }
+    }
+
+    private fun remember(latestTag: String) {
+        prefs.edit()
+            .putString(KEY_LATEST, latestTag)
+            .putLong(KEY_CHECKED_AT, System.currentTimeMillis())
+            .apply()
+        _available.value = UpdatePrompt.newerVersion(currentVersion, latestTag)
+    }
+
+    fun shouldShowPopup(): Boolean =
+        UpdatePrompt.shouldShowPopup(currentVersion, _available.value, _dismissed.value)
+
+    /** "Não mostrar novamente" marcado: esconde o pop-up só desta versão. */
+    fun dismissPopup(version: String) {
+        prefs.edit().putString(KEY_DISMISSED, version).apply()
+        _dismissed.value = version
+    }
+
+    fun shouldNotify(): Boolean =
+        UpdatePrompt.shouldNotify(currentVersion, _available.value, prefs.getString(KEY_NOTIFIED, null))
+
+    /** Versão já avisada (por notificação ou pop-up): não notificar de novo. */
+    fun markNotified(version: String) {
+        prefs.edit().putString(KEY_NOTIFIED, version).apply()
+    }
+
     /** Abrir o instalador sozinho uma vez (download recém-concluído ou volta da tela de permissão). */
     @Volatile private var autoOpen = false
 
@@ -91,6 +145,7 @@ class Updater(private val context: Context) {
                 _state.value = UpdateState.Error("Nenhuma versão publicada no GitHub ainda")
                 return@withContext
             }
+            remember(latestTag)
             val remote = AppVersion.parse(latestTag)
             val current = AppVersion.parse(currentVersion)
             if (remote == null || current == null) {
@@ -212,5 +267,9 @@ class Updater(private val context: Context) {
 
     private companion object {
         const val KEY_WAITING = "waiting_permission"
+        const val KEY_LATEST = "latest_tag"
+        const val KEY_CHECKED_AT = "checked_at"
+        const val KEY_DISMISSED = "popup_dismissed_version"
+        const val KEY_NOTIFIED = "notified_version"
     }
 }

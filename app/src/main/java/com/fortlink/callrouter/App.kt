@@ -12,6 +12,8 @@ import com.fortlink.callrouter.sip.SipPhoneAccount
 import com.fortlink.callrouter.telecom.CallNotifications
 import com.fortlink.callrouter.telecom.CallRegistry
 import com.fortlink.callrouter.telecom.Ringer
+import com.fortlink.callrouter.update.UpdateCheckWorker
+import com.fortlink.callrouter.update.UpdateNotifications
 import com.fortlink.callrouter.update.Updater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -50,6 +52,8 @@ class App : Application() {
         sip = SipManager(this, settings)
         updater = Updater(this)
         scope.launch { updater.restore() }
+        UpdateNotifications.createChannel(this)
+        UpdateCheckWorker.schedule(this)
         CallNotifications.createChannels(this)
         SipPhoneAccount.register(this)
 

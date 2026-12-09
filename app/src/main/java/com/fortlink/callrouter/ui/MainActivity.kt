@@ -50,17 +50,23 @@ import com.fortlink.callrouter.ui.incall.InCallActivity
 import com.fortlink.callrouter.ui.recents.RecentsScreen
 import com.fortlink.callrouter.ui.settings.SettingsScreen
 import com.fortlink.callrouter.ui.theme.CallRouterTheme
+import com.fortlink.callrouter.ui.update.UpdateDialog
+import com.fortlink.callrouter.update.UpdateNotifications
+import com.fortlink.callrouter.update.UpdatePrompt
+import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
     private val pendingNumber = mutableStateOf<String?>(null)
+    private val pendingUpdate = mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         handleIntent(intent)
-        setContent { CallRouterTheme { AppRoot(pendingNumber) } }
+        setContent { CallRouterTheme { AppRoot(pendingNumber, pendingUpdate) } }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -75,6 +81,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIntent(intent: Intent?) {
+        if (intent?.action == UpdateNotifications.ACTION_UPDATE_NOW) {
+            pendingUpdate.value = true
+            return
+        }
         val data = intent?.data ?: return
         if ((intent.action == Intent.ACTION_DIAL || intent.action == Intent.ACTION_VIEW) && data.scheme == "tel") {
             pendingNumber.value = data.schemeSpecificPart.orEmpty()
@@ -126,7 +136,7 @@ private sealed interface Overlay {
 }
 
 @Composable
-private fun AppRoot(pendingNumber: MutableState<String?>) {
+private fun AppRoot(pendingNumber: MutableState<String?>, pendingUpdate: MutableState<Boolean>) {
     val app = App.instance
     val context = LocalContext.current
     val settings by app.settings.state.collectAsStateWithLifecycle()
@@ -139,6 +149,29 @@ private fun AppRoot(pendingNumber: MutableState<String?>) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var dialNumber by rememberSaveable { mutableStateOf("") }
     var overlay by remember { mutableStateOf<Overlay?>(null) }
+    val scope = rememberCoroutineScope()
+
+    // Atualização: pop-up no teclado e atalho "Atualizar agora" (pop-up ou notificação).
+    val availableUpdate by app.updater.available.collectAsStateWithLifecycle()
+    val dismissedUpdate by app.updater.dismissedPopup.collectAsStateWithLifecycle()
+    var popupClosed by rememberSaveable { mutableStateOf(false) }
+    var focusUpdates by remember { mutableStateOf(false) }
+
+    fun updateNow() {
+        popupClosed = true
+        tab = 3
+        overlay = null
+        focusUpdates = true
+        UpdateNotifications.cancel(context)
+        scope.launch { app.updater.checkAndDownload() }
+    }
+
+    LaunchedEffect(pendingUpdate.value) {
+        if (pendingUpdate.value) {
+            pendingUpdate.value = false
+            updateNow()
+        }
+    }
 
     LaunchedEffect(pendingNumber.value) {
         pendingNumber.value?.let {
@@ -153,6 +186,7 @@ private fun AppRoot(pendingNumber: MutableState<String?>) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            launch { app.updater.checkIfStale(UPDATE_CHECK_ON_OPEN_MS) }
             app.contacts.refresh()
             app.callLog.refresh()
             while (true) {
@@ -218,7 +252,31 @@ private fun AppRoot(pendingNumber: MutableState<String?>) {
                 onCall = call,
                 modifier = m,
             )
-            else -> SettingsScreen(modifier = m)
+            else -> SettingsScreen(
+                modifier = m,
+                scrollToUpdates = focusUpdates,
+                onScrolledToUpdates = { focusUpdates = false },
+            )
         }
     }
+
+    val newVersion = availableUpdate
+    if (tab == 0 && !popupClosed && newVersion != null &&
+        UpdatePrompt.shouldShowPopup(app.updater.currentVersion, newVersion, dismissedUpdate)
+    ) {
+        // Já viu o aviso no app: a notificação diária não repete esta versão.
+        LaunchedEffect(newVersion) { app.updater.markNotified(newVersion) }
+        UpdateDialog(
+            newVersion = newVersion,
+            currentVersion = app.updater.currentVersion,
+            onUpdateNow = { updateNow() },
+            onClose = { dontShow ->
+                if (dontShow) app.updater.dismissPopup(newVersion)
+                popupClosed = true
+            },
+        )
+    }
 }
+
+/** Ao abrir o app, consulta o GitHub no máximo a cada 6 h (a verificação diária cobre o resto). */
+private const val UPDATE_CHECK_ON_OPEN_MS = 6L * 60 * 60 * 1000

@@ -86,7 +86,19 @@ fun qualityToRssi(q: Int) = -90 + q * 40 / 100
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(modifier: Modifier = Modifier) {
+fun SettingsScreen(
+    modifier: Modifier = Modifier,
+    scrollToUpdates: Boolean = false,
+    onScrolledToUpdates: () -> Unit = {},
+) {
+    val scroll = rememberScrollState()
+    // "Atualizar agora" (pop-up/notificação): desce até a seção Atualizações para ver o download.
+    LaunchedEffect(scrollToUpdates, scroll.maxValue) {
+        if (scrollToUpdates && scroll.maxValue > 0) {
+            scroll.animateScrollTo(scroll.maxValue)
+            onScrolledToUpdates()
+        }
+    }
     val app = App.instance
     val context = LocalContext.current
     val settings by app.settings.state.collectAsStateWithLifecycle()
@@ -102,7 +114,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refreshTick++ }
 
     Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text("Ajustes", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
@@ -403,7 +415,12 @@ private fun UpdateSection() {
     Section("Atualizações") {
         Text("Versão instalada: ${updater.currentVersion}", style = MaterialTheme.typography.bodyMedium)
         when (val st = state) {
-            UpdateState.Idle -> Hint("Procura a versão mais nova publicada no GitHub.")
+            UpdateState.Idle -> {
+                val available by updater.available.collectAsStateWithLifecycle()
+                val v = available
+                if (v != null) StatusLine("Versão $v disponível", MaterialTheme.colorScheme.primary)
+                else Hint("Procura a versão mais nova publicada no GitHub.")
+            }
             UpdateState.Checking -> Row(verticalAlignment = Alignment.CenterVertically) {
                 CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                 Spacer(Modifier.width(10.dp))

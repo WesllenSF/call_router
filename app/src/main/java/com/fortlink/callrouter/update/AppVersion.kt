@@ -49,6 +49,31 @@ object UpdateFiles {
             .maxByOrNull { it.second }?.first
 }
 
+/**
+ * Quando avisar o usuário de uma versão nova (Kotlin puro, testável na JVM).
+ * - Pop-up no teclado: enquanto houver versão nova, exceto a que o usuário marcou
+ *   "Não mostrar novamente" (vale só para aquela versão; a seguinte aparece de novo).
+ * - Notificação: uma vez por versão nova.
+ */
+object UpdatePrompt {
+    /** Versão publicada mais nova que a instalada, normalizada ("v0.2.3" → "0.2.3"), ou null. */
+    fun newerVersion(current: String, latest: String?): String? {
+        val c = AppVersion.parse(current) ?: return null
+        val l = latest?.let { AppVersion.parse(it) } ?: return null
+        return if (l > c) l.toString() else null
+    }
+
+    fun shouldShowPopup(current: String, latest: String?, dismissed: String?): Boolean {
+        val v = newerVersion(current, latest) ?: return false
+        return dismissed?.let { AppVersion.parse(it)?.toString() } != v
+    }
+
+    fun shouldNotify(current: String, latest: String?, notified: String?): Boolean {
+        val v = newerVersion(current, latest) ?: return false
+        return notified?.let { AppVersion.parse(it)?.toString() } != v
+    }
+}
+
 /** Regras de onde as versões ficam no GitHub (sem usar a API, que tem limite por IP). */
 object GithubReleases {
     const val REPO = "WesllenSF/call_router"
