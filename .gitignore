@@ -9,3 +9,11 @@ captures/
 keystore.properties
 *.jks
 *.keystore
+
+# segredos: nunca versionar
+*.p12
+*.pem
+*.key
+.env
+.env.*
+google-services.json
