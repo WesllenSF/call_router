@@ -50,6 +50,10 @@ New-Item -ItemType Directory -Force $tmp | Out-Null
 $asset = Join-Path $tmp "RoteadorChamadas.apk"
 Copy-Item $apk $asset -Force
 
+# Daqui em diante o git escreve avisos no stderr (fim de linha, progresso do push); com "Stop" o
+# PowerShell 5.1 trataria isso como erro. Falhas são conferidas pelo código de saída.
+$ErrorActionPreference = "Continue"
+
 # 4) git — mensagens via arquivo: o PowerShell 5.1 quebra argumentos com aspas e acentos
 if (-not $Notas) { $Notas = "Versão $Versao" }
 $utf8 = New-Object Text.UTF8Encoding($false)
@@ -57,17 +61,15 @@ $msgCommit = Join-Path $tmp "commit.txt"
 $msgNotas = Join-Path $tmp "notas.txt"
 [IO.File]::WriteAllText($msgCommit, "Versão $Versao`n`n$Notas`n", $utf8)
 [IO.File]::WriteAllText($msgNotas, $Notas, $utf8)
-if (git diff --name-only -- $gradle) {
-    git add $gradle
-    git commit -q -F $msgCommit
+if (git diff --name-only -- $gradle 2>$null) {
+    git add $gradle 2>&1 | Out-Null
+    git commit -q -F $msgCommit 2>&1 | Out-Host
+    if ($LASTEXITCODE -ne 0) { Parar "Falha no commit da versão." }
 }
 git tag -a "v$Versao" -F $msgCommit
-# O git escreve o progresso no stderr; com "Stop" o PowerShell 5.1 trataria isso como erro.
-$ErrorActionPreference = "Continue"
+if ($LASTEXITCODE -ne 0) { Parar "Falha ao criar a tag v$Versao." }
 git push origin HEAD --tags 2>&1 | Out-Host
-$codigoPush = $LASTEXITCODE
-$ErrorActionPreference = "Stop"
-if ($codigoPush -ne 0) { Parar "Falha no push (a Release não foi criada)." }
+if ($LASTEXITCODE -ne 0) { Parar "Falha no push (a Release não foi criada)." }
 
 # 5) Release com o APK
 & $gh release create "v$Versao" $asset --repo WesllenSF/call_router --title "Versão $Versao" --notes-file $msgNotas
