@@ -1,5 +1,19 @@
 # Roteador de Chamadas
 
+## 📲 [Baixar o app (APK, versão mais recente)](https://github.com/WesllenSF/call_router/releases/latest/download/RoteadorChamadas.apk)
+
+Abra este link **no celular Android**: o download começa direto e sempre traz a versão mais nova.
+
+1. Toque no arquivo baixado (`RoteadorChamadas.apk`) e em **Instalar**.
+2. Se o Android pedir, libere **"Instalar apps desconhecidos"** para o navegador e volte.
+3. Se aparecer o **Google Play Protect**, toque em **Mais detalhes → Instalar sem análise**
+   (o app não vem da Play Store, por isso o aviso).
+
+Depois de instalado, as próximas versões chegam pelo próprio app: **Ajustes → Atualizações →
+Buscar atualizações**. Notas de cada versão: [Releases](https://github.com/WesllenSF/call_router/releases).
+
+---
+
 Discador Android que escolhe sozinho por onde a ligação sai:
 
 - **Chip** quando o sinal da operadora está minimamente bom (padrão: 2 de 4 barras);
@@ -11,13 +25,10 @@ Discador Android que escolhe sozinho por onde a ligação sai:
 Também funciona como **discador padrão** (opcional): recebe e mostra as ligações do chip, lista
 contatos do aparelho, salva contatos novos e mostra o histórico (com selo Chip/SIP).
 
-## Instalar
+## Primeira abertura
 
-O APK pronto fica na raiz do projeto: `RoteadorChamadas-<versão>.apk` (não vai para o git).
-
-```powershell
-adb install -r .\RoteadorChamadas-0.1.0.apk
-```
+Pelo computador, com depuração USB: `adb install -r .\RoteadorChamadas-<versão>.apk` (o APK gerado
+fica na raiz do projeto e não vai para o git).
 
 Na primeira abertura: conceder as permissões e, se quiser, "Usar como discador padrão".
 Depois, em **Ajustes → Conta SIP**: ramal, senha, servidor do PABX, porta e transporte.
