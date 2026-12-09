@@ -121,7 +121,9 @@ fun DialerScreen(
     DisposableEffect(Unit) { onDispose { tone?.release() } }
 
     val emergency = PhoneNumbers.isEmergency(number)
-    val decision = RouteDecider.decide(snapshot, settings.routing, null, emergency)
+    val decision = RouteDecider.decide(
+        snapshot, settings.routing, null, emergency, settings.routing.isExtension(PhoneNumbers.clean(number)),
+    )
 
     fun press(k: String) {
         view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)

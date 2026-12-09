@@ -70,6 +70,8 @@ class SettingsRepository(context: Context) {
                 minCellLevel = getInt("min_cell_level", 2),
                 minSipQuality = getInt("min_sip_quality", 40),
                 allowSipOnMobileData = getBoolean("sip_mobile_data", false),
+                extensionEnabled = getBoolean("ext_enabled", false),
+                extensionDigits = getInt("ext_digits", 4),
             ),
             plus55Replacement = getString("plus55", "0")!!,
             sipPrefix = getString("sip_prefix", "")!!,
@@ -93,6 +95,8 @@ class SettingsRepository(context: Context) {
             .putInt("min_cell_level", s.routing.minCellLevel)
             .putInt("min_sip_quality", s.routing.minSipQuality)
             .putBoolean("sip_mobile_data", s.routing.allowSipOnMobileData)
+            .putBoolean("ext_enabled", s.routing.extensionEnabled)
+            .putInt("ext_digits", s.routing.extensionDigits)
             .putString("plus55", s.plus55Replacement)
             .putString("sip_prefix", s.sipPrefix)
             .putInt("sub_id", s.subscriptionId)

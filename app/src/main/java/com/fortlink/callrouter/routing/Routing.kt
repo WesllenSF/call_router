@@ -40,7 +40,21 @@ data class RoutingPrefs(
     /** Qualidade mínima (0..100) da rede de dados para considerar o SIP bom. */
     val minSipQuality: Int = 40,
     val allowSipOnMobileData: Boolean = false,
-)
+    /** Ramais do PABX: números com exatamente [extensionDigits] dígitos saem pelo SIP. */
+    val extensionEnabled: Boolean = false,
+    val extensionDigits: Int = 4,
+) {
+    /** É um ramal? Só dígitos e exatamente a quantidade configurada (*144, 1052… não contam). */
+    fun isExtension(number: String): Boolean {
+        val n = number.filterNot { it == ' ' || it == '-' || it == '(' || it == ')' || it == '.' }
+        return extensionEnabled && extensionDigits in EXTENSION_DIGITS &&
+            n.length == extensionDigits && n.all(Char::isDigit)
+    }
+
+    companion object {
+        val EXTENSION_DIGITS = 2..8
+    }
+}
 
 data class RouteDecision(
     val route: Route,
@@ -50,6 +64,10 @@ data class RouteDecision(
     /** Rede usada pelo SIP (null quando o SIP não está disponível). */
     val sipBearer: SipBearer?,
     val forced: Boolean = false,
+    /** Ramal sem Wi-Fi bom: perguntar antes de ligar pelos dados móveis. */
+    val confirmMobileData: Boolean = false,
+    /** Ramal sem nenhuma rede para o SIP: não ligar, mostrar este motivo. */
+    val blockedReason: String? = null,
 )
 
 object Quality {
@@ -99,6 +117,7 @@ object RouteDecider {
         p: RoutingPrefs,
         forced: Route? = null,
         emergency: Boolean = false,
+        extension: Boolean = false,
     ): RouteDecision {
         val chipQ = Quality.chip(s)
         val (sipQ, bearer) = Quality.sip(s, p)
@@ -117,6 +136,8 @@ object RouteDecider {
             }
             return result(forced, "Escolhido manualmente$note", isForced = true)
         }
+
+        if (extension) return extensionDecision(s, p, chipQ)
 
         val chipUsable = chipQ > 0
         val sipUsable = sipQ > 0
@@ -148,6 +169,30 @@ object RouteDecider {
                 sipUsable -> result(Route.SIP, "Chip sem serviço; usando $sipNet")
                 else -> result(Route.CHIP, "Nenhuma rede boa; tentando pelo chip")
             }
+        }
+    }
+
+    /**
+     * Ramal do PABX: sempre SIP. Wi-Fi bom → direto pelo Wi-Fi; Wi-Fi fraco/ausente e dados móveis
+     * melhores → perguntar antes (vale mesmo com "SIP pelos dados móveis" desligado, porque o usuário
+     * confirma na hora); nenhuma rede → não liga.
+     */
+    private fun extensionDecision(s: NetworkSnapshot, p: RoutingPrefs, chipQ: Int): RouteDecision {
+        val label = "Ramal (${p.extensionDigits} dígitos)"
+        val wifiQ = if (s.sipRegistered) Quality.wifi(s) else 0
+        val mobileQ = Quality.mobileData(s)
+        fun sip(bearer: SipBearer?, q: Int, reason: String, confirm: Boolean = false, blocked: String? = null) =
+            RouteDecision(Route.SIP, reason, chipQ, q, bearer, confirmMobileData = confirm, blockedReason = blocked)
+        return when {
+            !s.sipConfigured -> sip(null, 0, "$label: conta SIP não configurada",
+                blocked = "Ramais saem pelo SIP: configure a conta SIP em Ajustes")
+            s.sipAuthFailed -> sip(null, 0, "$label: senha SIP recusada",
+                blocked = "O PABX recusou o usuário/senha SIP. Confira em Ajustes")
+            wifiQ >= p.minSipQuality -> sip(SipBearer.WIFI, wifiQ, "$label: SIP pelo Wi-Fi")
+            mobileQ > wifiQ -> sip(SipBearer.MOBILE_DATA, mobileQ, "$label: SIP pelos dados móveis?", confirm = true)
+            wifiQ > 0 -> sip(SipBearer.WIFI, wifiQ, "$label: SIP pelo Wi-Fi (sinal fraco)")
+            else -> sip(null, 0, "$label: sem internet",
+                blocked = "Sem Wi-Fi nem dados móveis para ligar para o ramal")
         }
     }
 }

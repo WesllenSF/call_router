@@ -22,22 +22,36 @@ object CallPlacer {
     sealed class Result {
         data class Placed(val decision: RouteDecision) : Result()
         data class Failed(val message: String) : Result()
+        /** Ramal sem Wi-Fi bom: a tela pergunta se pode usar os dados móveis e chama de novo. */
+        data class NeedsMobileDataConfirmation(val number: String, val decision: RouteDecision) : Result()
     }
 
     fun preview(number: String, forced: Route? = null): RouteDecision {
         val app = App.instance
         val snap = app.snapshot.value
-        return RouteDecider.decide(snap, app.settings.value.routing, forced, isEmergency(app, number))
+        val routing = app.settings.value.routing
+        return RouteDecider.decide(snap, routing, forced, isEmergency(app, number), routing.isExtension(PhoneNumbers.clean(number)))
     }
 
     @SuppressLint("MissingPermission")
-    fun place(context: Context, rawNumber: String, forced: Route? = null): Result {
+    fun place(
+        context: Context,
+        rawNumber: String,
+        forced: Route? = null,
+        mobileDataConfirmed: Boolean = false,
+    ): Result {
         val number = PhoneNumbers.clean(rawNumber)
         if (number.isEmpty()) return Result.Failed("Digite um número")
         val app = App.instance
         val snap = app.refreshSnapshot() // leitura nova na hora da ligação
         val settings = app.settings.value
-        val decision = RouteDecider.decide(snap, settings.routing, forced, isEmergency(app, number))
+        val decision = RouteDecider.decide(
+            snap, settings.routing, forced, isEmergency(app, number), settings.routing.isExtension(number),
+        )
+        decision.blockedReason?.let { return Result.Failed(it) }
+        if (decision.confirmMobileData && !mobileDataConfirmed) {
+            return Result.NeedsMobileDataConfirmation(number, decision)
+        }
         val telecom = context.getSystemService(TelecomManager::class.java)
         return try {
             when (decision.route) {

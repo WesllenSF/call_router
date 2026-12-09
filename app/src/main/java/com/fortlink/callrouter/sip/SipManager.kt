@@ -248,7 +248,9 @@ class SipManager(private val context: Context, private val settings: SettingsRep
         }
         val c = ensureCore()
         applyAccount(c, acc, register = wifiAvailable)
-        val user = PhoneNumbers.toSipUser(conn.number, s.plus55Replacement, s.sipPrefix)
+        // Ramal do PABX vai como foi digitado: o prefixo de saída é só para números externos.
+        val user = if (s.routing.isExtension(conn.number)) PhoneNumbers.clean(conn.number)
+        else PhoneNumbers.toSipUser(conn.number, s.plus55Replacement, s.sipPrefix)
         val address = c.createAddress("sip:$user@${acc.domain}")
         if (address == null) {
             conn.onLinphoneEnded("Número inválido para SIP", error = true)

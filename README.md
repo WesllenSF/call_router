@@ -20,6 +20,9 @@ Discador Android que escolhe sozinho por onde a ligação sai:
 - **SIP** (conta do PABX) quando o chip está fraco e o Wi-Fi está melhor;
 - a prioridade pode ser trocada na hora (Automático / Chip / SIP) no topo do teclado, e cada
   ligação pode ser forçada por uma rota (botão ⇄ ao lado do botão de ligar);
+- **ramais do PABX** (opcional, Ajustes → Roteamento): números com a quantidade de dígitos
+  configurada saem sempre pela conta SIP — direto com Wi-Fi bom; sem Wi-Fi bom, o app pergunta
+  antes se pode usar os dados móveis;
 - números de emergência (190, 192, 193…) **sempre** saem pelo chip.
 
 Também funciona como **discador padrão** (opcional): recebe e mostra as ligações do chip, lista

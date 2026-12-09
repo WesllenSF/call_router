@@ -54,6 +54,10 @@ import com.fortlink.callrouter.ui.update.UpdateDialog
 import com.fortlink.callrouter.update.UpdateNotifications
 import com.fortlink.callrouter.update.UpdatePrompt
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.filled.SignalCellularAlt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -114,14 +118,25 @@ fun isDefaultDialer(context: Context): Boolean =
 fun defaultDialerIntent(context: Context): Intent =
     context.getSystemService(RoleManager::class.java).createRequestRoleIntent(RoleManager.ROLE_DIALER)
 
-/** Liga com a rota automática (ou a escolhida) e abre a tela de chamada quando for SIP. */
-fun startCall(context: Context, number: String, forced: Route? = null) {
+/**
+ * Liga com a rota automática (ou a escolhida) e abre a tela de chamada quando for SIP.
+ * Ramal sem Wi-Fi bom: [onAskMobileData] mostra a pergunta; ao confirmar, chama de novo com
+ * mobileDataConfirmed = true.
+ */
+fun startCall(
+    context: Context,
+    number: String,
+    forced: Route? = null,
+    mobileDataConfirmed: Boolean = false,
+    onAskMobileData: (number: String, forced: Route?) -> Unit = { _, _ -> },
+) {
     if (context.checkSelfPermission(Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED) {
         Toast.makeText(context, "Conceda a permissão de ligações em Ajustes", Toast.LENGTH_LONG).show()
         return
     }
-    when (val r = CallPlacer.place(context, number, forced)) {
+    when (val r = CallPlacer.place(context, number, forced, mobileDataConfirmed)) {
         is CallPlacer.Result.Failed -> Toast.makeText(context, r.message, Toast.LENGTH_LONG).show()
+        is CallPlacer.Result.NeedsMobileDataConfirmation -> onAskMobileData(number, forced)
         is CallPlacer.Result.Placed -> {
             if (r.decision.route == Route.SIP) {
                 context.startActivity(Intent(context, InCallActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -196,7 +211,21 @@ private fun AppRoot(pendingNumber: MutableState<String?>, pendingUpdate: Mutable
         }
     }
 
-    val call: (String, Route?) -> Unit = { n, forced -> startCall(context, n, forced) }
+    // Ramal sem Wi-Fi bom: pergunta antes de discar pelos dados móveis.
+    var askMobileData by remember { mutableStateOf<Pair<String, Route?>?>(null) }
+    val call: (String, Route?) -> Unit = { n, forced ->
+        startCall(context, n, forced, onAskMobileData = { num, f -> askMobileData = num to f })
+    }
+    askMobileData?.let { (num, f) ->
+        MobileDataDialog(
+            number = num,
+            onConfirm = {
+                askMobileData = null
+                startCall(context, num, f, mobileDataConfirmed = true)
+            },
+            onCancel = { askMobileData = null },
+        )
+    }
 
     when (val o = overlay) {
         is Overlay.ContactDetail -> {
@@ -280,3 +309,21 @@ private fun AppRoot(pendingNumber: MutableState<String?>, pendingUpdate: Mutable
 
 /** Ao abrir o app, consulta o GitHub no máximo a cada 6 h (a verificação diária cobre o resto). */
 private const val UPDATE_CHECK_ON_OPEN_MS = 6L * 60 * 60 * 1000
+
+/** Pergunta antes de ligar para um ramal pelos dados móveis (Wi-Fi ausente ou fraco). */
+@Composable
+private fun MobileDataDialog(number: String, onConfirm: () -> Unit, onCancel: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onCancel,
+        icon = { Icon(Icons.Filled.SignalCellularAlt, contentDescription = null) },
+        title = { Text("Ligar pelos dados móveis?") },
+        text = {
+            Text(
+                "O Wi-Fi não está bom para ligar para o ramal $number. Ligar pelo SIP usando a " +
+                    "internet do chip (dados móveis)?",
+            )
+        },
+        confirmButton = { Button(onClick = onConfirm) { Text("Ligar pelos dados") } },
+        dismissButton = { TextButton(onClick = onCancel) { Text("Cancelar") } },
+    )
+}

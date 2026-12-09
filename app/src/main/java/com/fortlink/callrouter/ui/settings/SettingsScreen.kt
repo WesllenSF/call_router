@@ -71,6 +71,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fortlink.callrouter.App
 import com.fortlink.callrouter.BuildConfig
 import com.fortlink.callrouter.routing.RoutingMode
+import com.fortlink.callrouter.routing.RoutingPrefs
 import com.fortlink.callrouter.service.RouterService
 import com.fortlink.callrouter.settings.SipAccount
 import com.fortlink.callrouter.settings.SipTransport
@@ -231,6 +232,42 @@ fun SettingsScreen(
                 checked = settings.routing.allowSipOnMobileData,
                 onChange = { v -> app.settings.update { it.copy(routing = it.routing.copy(allowSipOnMobileData = v)) } },
             )
+
+            HorizontalDivider()
+            SwitchRow(
+                title = "Ramais sempre pelo SIP (opcional)",
+                subtitle = "Números com a quantidade de dígitos abaixo saem pela conta SIP. Com Wi-Fi " +
+                    "bom vai direto; sem Wi-Fi bom, pergunta antes se pode usar os dados móveis.",
+                checked = settings.routing.extensionEnabled,
+                onChange = { v -> app.settings.update { it.copy(routing = it.routing.copy(extensionEnabled = v)) } },
+            )
+            if (settings.routing.extensionEnabled) {
+                var digitsText by remember { mutableStateOf(settings.routing.extensionDigits.toString()) }
+                val range = RoutingPrefs.EXTENSION_DIGITS
+                val parsed = digitsText.toIntOrNull()
+                val valid = parsed != null && parsed in range
+                OutlinedTextField(
+                    value = digitsText,
+                    onValueChange = { v ->
+                        digitsText = v.filter(Char::isDigit).take(1)
+                        digitsText.toIntOrNull()?.takeIf { it in range }?.let { n ->
+                            app.settings.update { it.copy(routing = it.routing.copy(extensionDigits = n)) }
+                        }
+                    },
+                    label = { Text("Dígitos do ramal") },
+                    singleLine = true,
+                    isError = !valid,
+                    supportingText = {
+                        Text(
+                            if (valid) "Ex.: com $parsed, o número ${"2" + "0".repeat(parsed!! - 2) + "1"} sai pelo SIP; " +
+                                "números de outro tamanho seguem a regra normal."
+                            else "Digite de ${range.first} a ${range.last}, conforme os ramais do seu PABX.",
+                        )
+                    },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
 
             if (sims.size > 1) {
                 HorizontalDivider()
