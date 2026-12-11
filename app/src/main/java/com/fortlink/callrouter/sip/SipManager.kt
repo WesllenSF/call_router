@@ -161,11 +161,9 @@ class SipManager(private val context: Context, private val settings: SettingsRep
         factory.setDebugMode(BuildConfig.DEBUG, "CallRouterSip")
         val c = factory.createCore(null, null, context)
         c.setUserAgent("RoteadorChamadas", BuildConfig.VERSION_NAME)
-        // Sem toque do Linphone: com a conta "self-managed" quem toca é o app (telecom/Ringer.kt,
-        // BUG-010); deixar os dois ligados poderia tocar em dobro.
-        c.isNativeRingingEnabled = false
-        c.ring = null
-        Log.w(tag, "Toque do Linphone: nativo=${c.isNativeRingingEnabled}, arquivo=${c.ring}")
+        // Sem toque do Linphone: quem toca é o app, pelo alto-falante (Ringer, BUG-010/011/012).
+        LinphoneRinging.silence(c)
+        Log.w(tag, "Toque do Linphone desligado: ${c.callRingingDisabled()}")
         c.setKeepAliveEnabled(true)
         c.setMaxCalls(1) // uma ligação SIP por vez: a segunda recebe "ocupado"
         c.setIncTimeout(45)
@@ -305,7 +303,10 @@ class SipManager(private val context: Context, private val settings: SettingsRep
         Log.i(tag, "Chamada SIP: $state ($message)")
         val conn = connectionFor(call)
         when (state) {
-            LCall.State.IncomingReceived -> if (conn == null) announceIncoming(call)
+            LCall.State.IncomingReceived -> {
+                core?.let { LinphoneRinging.onIncoming(it) }
+                if (conn == null) announceIncoming(call)
+            }
             LCall.State.OutgoingRinging, LCall.State.OutgoingEarlyMedia -> conn?.onLinphoneRinging()
             LCall.State.Connected, LCall.State.StreamsRunning -> conn?.onLinphoneActive()
             LCall.State.Paused -> conn?.onLinphoneHeld()

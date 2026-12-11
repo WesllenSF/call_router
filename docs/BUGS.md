@@ -178,3 +178,18 @@ que desinstala o app no fim e apaga a conta SIP e os ajustes do celular.
 - **Teste de regressão:** depende do roteamento de áudio do aparelho (sem teste JVM possível):
   teste manual com chamada SIP real no S20 — o toque deve sair alto pelo alto-falante de baixo.
 - **Status:** corrigido em 07/12/2026 (0.2.2), aguardando confirmação no S20.
+
+## BUG-012 — Chamada SIP com o app fora da tela tocava também no falante de orelha
+- **Onde:** chamada SIP recebida com o app em segundo plano/fechado (relatado no S20, 0.2.3).
+- **Sintoma:** o toque começava no alto-falante, mas o falante de orelha tocava junto ("como era
+  antes"); o aparelho passava a priorizar o de orelha e o toque ficava baixo.
+- **Causa:** o toque do próprio Linphone continuava ligado. A correção do BUG-010 usava
+  `ring = null`, que não desliga o toque — o Linphone volta ao toque padrão dele, tocado pelo áudio
+  de chamada (falante de orelha), o que também puxa o roteamento do aparelho para esse falante.
+- **Correção:** `sip/LinphoneRinging.kt`: `disableCallRinging(true)`, toque nativo e toque com
+  early media desligados ao criar o motor; a cada chamada recebida, confere de novo e chama
+  `stopRinging()`. Só o `Ringer` do app toca, pelo alto-falante.
+- **Teste de regressão:** `test/.../regression/Bug012ToqueDobradoOrelhaTest.kt` (JVM, com um
+  `Core` falso). Conferido que falha com a configuração antiga (`ring = null`) e passa com a nova.
+  Falta confirmar no S20 com chamada real.
+- **Status:** corrigido em 11/12/2026.
