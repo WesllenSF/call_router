@@ -239,7 +239,7 @@ fun SettingsScreen(
                 subtitle = "Números com a quantidade de dígitos abaixo saem pela conta SIP. Com Wi-Fi " +
                     "bom vai direto; sem Wi-Fi bom, pergunta antes se pode usar os dados móveis.",
                 checked = settings.routing.extensionEnabled,
-                onChange = { v -> app.settings.update { it.copy(routing = it.routing.copy(extensionEnabled = v)) } },
+                onChange = { v -> app.settings.update { it.copy(routing = it.routing.copy(extensionEnabled = v, extensionUserSet = true)) } },
             )
             if (settings.routing.extensionEnabled) {
                 var digitsText by remember { mutableStateOf(settings.routing.extensionDigits.toString()) }
@@ -251,7 +251,7 @@ fun SettingsScreen(
                     onValueChange = { v ->
                         digitsText = v.filter(Char::isDigit).take(1)
                         digitsText.toIntOrNull()?.takeIf { it in range }?.let { n ->
-                            app.settings.update { it.copy(routing = it.routing.copy(extensionDigits = n)) }
+                            app.settings.update { it.copy(routing = it.routing.copy(extensionDigits = n, extensionUserSet = true)) }
                         }
                     },
                     label = { Text("Dígitos do ramal") },

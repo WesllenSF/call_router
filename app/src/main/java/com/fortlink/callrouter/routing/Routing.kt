@@ -42,8 +42,18 @@ data class RoutingPrefs(
     val allowSipOnMobileData: Boolean = false,
     /** Ramais do PABX: números com exatamente [extensionDigits] dígitos saem pelo SIP. */
     val extensionEnabled: Boolean = false,
-    val extensionDigits: Int = 4,
+    val extensionDigits: Int = DEFAULT_EXTENSION_DIGITS,
+    /** O usuário já mexeu na opção de ramais: a partir daí vale a escolha dele. */
+    val extensionUserSet: Boolean = false,
 ) {
+    /**
+     * Enquanto o usuário não escolher, os ramais acompanham a conta SIP: ligados, com
+     * [DEFAULT_EXTENSION_DIGITS] dígitos, quando a conta está habilitada e preenchida.
+     */
+    fun withExtensionDefaults(sipReady: Boolean): RoutingPrefs =
+        if (extensionUserSet) this
+        else copy(extensionEnabled = sipReady, extensionDigits = DEFAULT_EXTENSION_DIGITS)
+
     /** É um ramal? Só dígitos e exatamente a quantidade configurada (*144, 1052… não contam). */
     fun isExtension(number: String): Boolean {
         val n = number.filterNot { it == ' ' || it == '-' || it == '(' || it == ')' || it == '.' }
@@ -53,6 +63,7 @@ data class RoutingPrefs(
 
     companion object {
         val EXTENSION_DIGITS = 2..8
+        const val DEFAULT_EXTENSION_DIGITS = 3
     }
 }
 

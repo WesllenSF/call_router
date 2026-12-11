@@ -72,4 +72,30 @@ class ExtensionRoutingTest {
         assertEquals(Route.CHIP, forcado.route)
         assertTrue(forcado.forced)
     }
+
+    @Test fun `sem escolha do usuario os ramais acompanham a conta SIP com 3 digitos`() {
+        val padrao = RoutingPrefs()
+        assertEquals(3, padrao.extensionDigits)
+        val semConta = padrao.withExtensionDefaults(sipReady = false)
+        assertFalse(semConta.extensionEnabled)
+        val comConta = padrao.withExtensionDefaults(sipReady = true)
+        assertTrue(comConta.extensionEnabled)
+        assertEquals(3, comConta.extensionDigits)
+        assertTrue(comConta.isExtension("201"))
+        assertFalse(comConta.isExtension("2001"))
+    }
+
+    @Test fun `quem ja usava 4 digitos sem ter mexido passa para o padrao`() {
+        val antigo = RoutingPrefs(extensionEnabled = false, extensionDigits = 4)
+        val novo = antigo.withExtensionDefaults(sipReady = true)
+        assertTrue(novo.extensionEnabled)
+        assertEquals(3, novo.extensionDigits)
+    }
+
+    @Test fun `escolha do usuario e respeitada`() {
+        val desligou = RoutingPrefs(extensionEnabled = false, extensionUserSet = true)
+        assertFalse(desligou.withExtensionDefaults(sipReady = true).extensionEnabled)
+        val quatro = RoutingPrefs(extensionEnabled = true, extensionDigits = 4, extensionUserSet = true)
+        assertEquals(4, quatro.withExtensionDefaults(sipReady = true).extensionDigits)
+    }
 }

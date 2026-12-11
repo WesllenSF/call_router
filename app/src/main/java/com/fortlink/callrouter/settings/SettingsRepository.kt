@@ -48,7 +48,7 @@ class SettingsRepository(context: Context) {
 
     @Synchronized
     fun update(transform: (AppSettings) -> AppSettings) {
-        val next = transform(_state.value)
+        val next = transform(_state.value).withDefaults()
         save(next)
         _state.value = next
     }
@@ -71,15 +71,20 @@ class SettingsRepository(context: Context) {
                 minSipQuality = getInt("min_sip_quality", 40),
                 allowSipOnMobileData = getBoolean("sip_mobile_data", false),
                 extensionEnabled = getBoolean("ext_enabled", false),
-                extensionDigits = getInt("ext_digits", 4),
+                extensionDigits = getInt("ext_digits", RoutingPrefs.DEFAULT_EXTENSION_DIGITS),
+                extensionUserSet = getBoolean("ext_user_set", false),
             ),
             plus55Replacement = getString("plus55", "0")!!,
             sipPrefix = getString("sip_prefix", "")!!,
             subscriptionId = getInt("sub_id", -1),
             keypadTones = getBoolean("keypad_tones", true),
             onboardingDone = getBoolean("onboarding_done", false),
-        )
+        ).withDefaults()
     }
+
+    /** Padrões que dependem de outras opções (ramais acompanham a conta SIP). */
+    private fun AppSettings.withDefaults(): AppSettings =
+        copy(routing = routing.withExtensionDefaults(sip.isComplete))
 
     private fun save(s: AppSettings) {
         prefs.edit()
@@ -97,6 +102,7 @@ class SettingsRepository(context: Context) {
             .putBoolean("sip_mobile_data", s.routing.allowSipOnMobileData)
             .putBoolean("ext_enabled", s.routing.extensionEnabled)
             .putInt("ext_digits", s.routing.extensionDigits)
+            .putBoolean("ext_user_set", s.routing.extensionUserSet)
             .putString("plus55", s.plus55Replacement)
             .putString("sip_prefix", s.sipPrefix)
             .putInt("sub_id", s.subscriptionId)
