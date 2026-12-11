@@ -7,7 +7,7 @@ plugins {
 }
 
 // Versão do app: único lugar para mudar (o script scripts/publicar.ps1 altera esta linha).
-val appVersion = "0.2.3"
+val appVersion = "0.2.4"
 // versionCode derivado da versão (0.2.0 → 200, 1.4.12 → 10412): sempre cresce junto com ela.
 val appVersionCode = appVersion.split(".").map { it.toInt() }.let { (a, b, c) -> a * 10000 + b * 100 + c }
 
